@@ -70,12 +70,30 @@ From the repository root:
 
 ```bash
 cd backend
-python3 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env
+python app.py
 ```
 
-Instructions for running the backend will be added once the Flask application has been configured.
+API runs at http://localhost:5000. 
+To verify, run: 
+
+```bash
+curl http://localhost:5000/api/health
+```
+The endpoint should return: {"status": "ok"}
+
+To run backend tests:
+```bash
+cd backend
+source .venv/bin/activate
+python -m pytest
+```
+
+The .env file sets FRONTEND_ORIGIN, which defaults to
+http://localhost:5173 for local development. 
 
 ## Environment Variables
 
