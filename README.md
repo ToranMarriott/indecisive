@@ -64,6 +64,19 @@ npm run dev
 
 The frontend development server is available at `http://localhost:5173`.
 
+### Frontend Testing
+
+Frontend tests are written using Vitest and React Testing Library, with jsdom providing a simulated browser environment. Tests are located in the frontend/tests/ directory.
+
+From the repository root:
+
+```bash
+cd frontend
+npm test
+```
+
+Tests run in watch mode by default, automatically rerunning when relevant files change. Press q or Ctrl + C to exit watch mode.
+
 ### Backend
 
 From the repository root:
