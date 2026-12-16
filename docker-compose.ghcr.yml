@@ -1,0 +1,14 @@
+# Overlay for running CI-built images from GHCR on the EC2 instance
+# This replaces the local builds in docker-compose.yml with the images pushed
+# by the GitHub Actions workflow
+
+# See docs/deployment.md for usage and info
+
+services:
+  frontend:
+    image: ghcr.io/toranmarriott/indecisive-frontend:latest
+    build: !reset null
+
+  backend:
+    image: ghcr.io/toranmarriott/indecisive-backend:latest
+    build: !reset null
