@@ -6,6 +6,7 @@ from flask_cors import CORS
 from dotenv import load_dotenv
 
 from routes.health import health_bp
+from routes.recommendations import recommendations_bp
 
 def create_app():
     # Load settings from backend .env to environment variables
@@ -24,6 +25,7 @@ def create_app():
 
     # Register health route under /api
     app.register_blueprint(health_bp, url_prefix="/api")
+    app.register_blueprint(recommendations_bp, url_prefix="/api")
 
     return app
 
