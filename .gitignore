@@ -18,3 +18,9 @@ test-results/
 
 # Operating system
 .DS_Store
+
+# Visual Studio Code
+.vscode/
+
+# Docker
+*.pem

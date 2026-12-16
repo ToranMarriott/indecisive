@@ -6,9 +6,10 @@ Indecisive is a food discovery and recommendation application designed to help u
 
 ## Technology Stack
 
-- **Frontend:** React, TypeScript
-- **Backend:** Python, Flask
+- **Frontend:** React, TypeScript (served by nginx)
+- **Backend:** Python, Flask (served by gunicorn)
 - **Database:** PostgreSQL
+- **Deployment:** Docker Compose on a single EC2 instance
 
 ## Project Structure
 
@@ -47,7 +48,7 @@ Backend dependencies are managed using `requirements.txt` and an isolated Python
 
 ### Documentation (`docs/`)
 
-Contains the Excalidraw project design, including application wireframes, user journeys, architecture and the shared design system.
+Contains the Excalidraw project design (wireframes, user journeys, architecture, shared design system) and the deployment runbook.
 
 ## Getting Started
 
@@ -106,13 +107,61 @@ python -m pytest
 ```
 
 The .env file sets FRONTEND_ORIGIN, which defaults to
-http://localhost:5173 for local development. 
+http://localhost:5173 for local development. In production this becomes
+the instance's public DNS name (http://ec2-...compute.amazonaws.com, no
+port) because nginx serves the frontend and proxies /api/* on a single
+origin. See [docs/deployment.md](docs/deployment.md) for the full
+environment variable reference.
 
 ## Environment Variables
 
 Sensitive credentials must be stored in local `.env` files and must not be committed to version control.
 
 Use `.env.example` to document required environment variables without including sensitive values.
+
+## Deployment
+
+The application is deployed to a single AWS EC2 instance (Amazon Linux 2023,
+free tier) using Docker Compose. Three containers run on the instance:
+
+| Container  | Image                | Role                                        |
+|------------|----------------------|---------------------------------------------|
+| `frontend` | nginx                | Serves the React build, proxies `/api/*`    |
+| `backend`  | gunicorn + Flask     | REST API (`/api/health` health check)       |
+| `db`       | postgres 17          | Database, persisted in a named volume       |
+
+The public URL is the instance's **Public IPv4 DNS** name — nginx serves
+the frontend and forwards `/api/*` to the backend, so the browser only ever
+talks to port 80. No Elastic IP is used (EIPs cost ~$3.60/month when the
+instance is stopped); the trade-off is that a stop/start can change the
+address — see [docs/deployment.md](docs/deployment.md).
+
+### Deployment URLs
+
+| Environment  | URL                                                                          |
+|--------------|------------------------------------------------------------------------------|
+| Production   | `http://ec2-16-171-174-41.eu-north-1.compute.amazonaws.com`                  |
+| Health check | `http://ec2-16-171-174-41.eu-north-1.compute.amazonaws.com/api/health`       |
+
+### Running the stack with Docker
+
+From the repository root, with a `.env` created from `.env.example`:
+
+```bash
+docker compose up -d --build
+```
+
+On the EC2 instance, CI-built images are used instead of local builds
+(the instance's compose command is `docker-compose`, hyphenated):
+
+```bash
+docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+```
+
+Full setup instructions — instance launch, bootstrap, environment
+configuration and the CI/CD handoff — are documented in
+[`docs/deployment.md`](docs/deployment.md).
 
 ## Project Status
 
