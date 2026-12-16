@@ -132,3 +132,66 @@ def get_recipe_by_id(recipe_id):
         )
 
     return recipe, 200
+
+
+def get_recipes_by_category(category):
+    api_key = os.getenv("THEMEALDB_API_KEY")
+    if not api_key:
+        return error_json_response(
+            "INTERNAL_ERROR",
+            "An unexpected server error occured.",
+            500,
+        )
+
+    # Free key uses "v1", paid "v2"
+    if api_key == "1":
+        version = "v1"
+    else:
+        version = "v2"
+    url = f"https://www.themealdb.com/api/json/{version}/{api_key}/filter.php"
+
+    try:
+        response = requests.get(
+            url,
+            params={"c": category},
+            timeout=5,
+        )
+
+        response.raise_for_status() # Raises error if ther is one
+        data = response.json()
+
+    except (requests.RequestException, ValueError):
+        # For upstream errors like: timeouts, connection errors, HTTP errors etc
+        return error_json_response(
+            "UPSTREAM_ERROR",
+            "The recipe service is currently unavailable. Please try again later.",
+            502,
+        )
+
+    meals = data["meals"]
+
+    # null when there are no matches
+    if meals is None:
+        meals = []
+
+    recipes = []
+
+    try:
+        for meal in meals:
+            recipes.append({
+                "id": meal["idMeal"],
+                "name": meal["strMeal"],
+                "category": category,
+                "country": meal["strCountry"],
+                "thumbnail": meal["strMealThumb"],
+            })
+    except (KeyError, TypeError):
+        # Meal is missing a field needed by api-contracts.md
+        return error_json_response(
+            "UPSTREAM_ERROR",
+            "The recipe service is currently unavailable. Please try again later.",
+            502,
+        )
+
+    # Empty recipe list is still valid
+    return {"recipes": recipes}, 200
