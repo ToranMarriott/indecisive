@@ -38,7 +38,19 @@ TheMealDB's `filter.php` accepts only one condition per call, so the backend com
 
 Example: `categories: ["Chicken", "Seafood"]`, `areas: ["Italian"]` → (Chicken **OR** Seafood) **AND** Italian.
 
-**Category caching:** filter responses do not include a recipe's category. On startup the backend calls `filter.php?c=<category>` for every category and caches a map of recipe id → category, so `category` is always available in results.
+**Category caching:** filter responses do not include a recipe's category. On startup the backend calls `filter.php?c=<category>` for every category and caches a map of recipe id → summary:
+
+```
+id → { name, thumbnail, country, category }
+```
+
+The name, thumbnail and country come from the same filter responses, so this adds no extra API calls. The cache is used to:
+
+- add `category` to every result, so it is always available
+
+- return all recipes when both arrays are empty, with no API calls
+
+- look up summaries during filtering
 
 ### Implementation guide
 
@@ -46,7 +58,7 @@ The backend uses Python **sets** for the OR/AND logic and a **dictionary** to ke
 
 | Logic | Set operation | Python | Example |
 |---|---|---|---|
-| OR (within a question) | union | `a or b` | `{1, 2} or {2, 3}` → `{1, 2, 3}` |
+| OR (within a question) | union | `a \| b` | `{1, 2} \| {2, 3}` → `{1, 2, 3}` |
 | AND (between questions) | intersection | `a & b` | `{1, 2} & {2, 3}` → `{2}` |
 
 **Steps:**
@@ -85,7 +97,7 @@ Returns recipes matching the user's questionnaire answers.
 ### Request body
 
 | Field | Type | Required | Notes |
-|-----------------------------------|
+|---|---|---|---|
 | `categories` | array of strings | Yes | `[]` = "I'm not sure" |
 | `areas` | array of strings | Yes | `[]` = "I'm not sure" |
 
@@ -157,7 +169,7 @@ Returns full details for one recipe. Called when the user selects a result.
 ### Path parameter
 
 | Parameter | Type | Notes |
-|----------------------------|
+|---|---|---|
 | `id` | numeric string | The `id` from a recommendations result |
 
 ### Success response: `200 OK`
