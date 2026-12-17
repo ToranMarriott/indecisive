@@ -83,7 +83,9 @@ p {
 button,
 input,
 textarea,
-select {
+select,
+a.button-primary,
+a.button-secondary {
   font: inherit;
   border-radius: var(--radius-md);
   padding: var(--space-sm) var(--space-md);
@@ -91,10 +93,15 @@ select {
 
 /* Buttons */
 
-button {
+button,
+a.button-primary,
+a.button-secondary {
   border: 1px solid var(--color-primary);
   cursor: pointer;
-  transition: background-color 150ms, color 150ms;
+  text-decoration: none;
+  transition:
+    background-color 150ms,
+    color 150ms;
 }
 
 /* Primary Button */
