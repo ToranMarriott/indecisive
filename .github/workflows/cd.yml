@@ -1,6 +1,6 @@
 name: Run deployment
 on: 
-  pull_request:
+  push:
     branches: 
       - main
 jobs:
