@@ -6,9 +6,9 @@
 
 services:
   frontend:
-    image: ghcr.io/toranmarriott/indecisive-frontend:latest
+    image: ghcr.io/toranmarriott/indecisive-frontend:${IMAGE_TAG:?IMAGE_TAG must be set}
     build: !reset null
 
   backend:
-    image: ghcr.io/toranmarriott/indecisive-backend:latest
+    image: ghcr.io/toranmarriott/indecisive-backend:${IMAGE_TAG:?IMAGE_TAG must be set}
     build: !reset null
