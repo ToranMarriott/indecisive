@@ -1,15 +1,21 @@
 import { useState } from "react";
 import { categories, areas } from "./questionnaireData";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useLocation } from "react-router";
 import "./QuestionnairePage.css";
 import Question from "./Question";
 import type { QuestionnaireAnswers } from "../../types/questionnaire";
 
 export default function QuestionnairePage() {
-  const [formData, setFormData] = useState<QuestionnaireAnswers>({
-    categories: [],
-    areas: [],
-  });
+  const location = useLocation();
+
+  const previousAnswers: QuestionnaireAnswers | null = location.state;
+
+  const [formData, setFormData] = useState<QuestionnaireAnswers>(
+    previousAnswers ?? {
+      categories: [],
+      areas: [],
+    },
+  );
 
   const [currentQuestion, setCurrentQuestion] = useState<number>(0);
 
