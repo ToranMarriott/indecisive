@@ -9,6 +9,6 @@ describe("App", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("heading", { name: "Home Pge." })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Home Page." })).toBeTruthy();
   });
 });
