@@ -1,11 +1,17 @@
 import os
+from copy import deepcopy
 from pathlib import Path
+from time import monotonic
 
 import requests
 from dotenv import load_dotenv
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")   # Load env variables
+
+# Store successful category results for ten minutes in cache
+CATEGORY_CACHE_TTL_SECONDS = 600
+category_cache = {}
 
 
 def error_json_response(code, message, status):
@@ -50,6 +56,14 @@ def get_recipe_by_id(recipe_id):
             timeout=5,
         )
 
+        # Handle provider limits before trying to read the response body
+        if response.status_code == 429:
+            return error_json_response(
+                "UPSTREAM_ERROR",
+                "The recipe service is currently unavailable. Please try again later.",
+                502,
+            )
+
         response.raise_for_status() # Raises error if ther is one
         data = response.json()
 
@@ -61,15 +75,15 @@ def get_recipe_by_id(recipe_id):
             502,
         )
 
-    # If API doesn't return a dict containing 'meals'
-    if not isinstance(data, dict):
+    # If API doesn't return a dict containing 'meals' or meals not in dict
+    if not isinstance(data, dict) or "meals" not in data:
         return error_json_response(
             "UPSTREAM_ERROR",
             "The recipe service is currently unavailable. Please try again later.",
             502,
         )
 
-    meals = data.get("meals")
+    meals = data["meals"]
 
     if meals is None or meals == []:
         return error_json_response(
@@ -143,6 +157,16 @@ def get_recipes_by_category(category):
             500,
         )
 
+    # Reuse a recent result for the same key and category
+    cache_key = (api_key, category)
+    now = monotonic()
+    cached = category_cache.get(cache_key)
+    if cached is not None:
+        expires_at, body = cached
+        if now < expires_at:
+            return deepcopy(body), 200
+        del category_cache[cache_key]
+
     # Free key uses "v1", paid "v2"
     if api_key == "1":
         version = "v1"
@@ -157,6 +181,14 @@ def get_recipes_by_category(category):
             timeout=5,
         )
 
+        # Handle provider limits before trying to read the response body
+        if response.status_code == 429:
+            return error_json_response(
+                "UPSTREAM_ERROR",
+                "The recipe service is currently unavailable. Please try again later.",
+                502,
+            )
+
         response.raise_for_status() # Raises error if ther is one
         data = response.json()
 
@@ -168,11 +200,25 @@ def get_recipes_by_category(category):
             502,
         )
 
+    if not isinstance(data, dict) or "meals" not in data:
+        return error_json_response(
+            "UPSTREAM_ERROR",
+            "The recipe service is currently unavailable. Please try again later.",
+            502,
+        )
+
     meals = data["meals"]
 
     # null when there are no matches
     if meals is None:
         meals = []
+
+    if not isinstance(meals, list):
+        return error_json_response(
+            "UPSTREAM_ERROR",
+            "The recipe service is currently unavailable. Please try again later.",
+            502,
+        )
 
     recipes = []
 
@@ -193,5 +239,7 @@ def get_recipes_by_category(category):
             502,
         )
 
-    # Empty recipe list is still valid
-    return {"recipes": recipes}, 200
+    # Cache successful results, including a valid empty list but not cache errors
+    body = {"recipes": recipes}
+    category_cache[cache_key] = (now + CATEGORY_CACHE_TTL_SECONDS, deepcopy(body))
+    return body, 200
