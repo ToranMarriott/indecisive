@@ -28,10 +28,10 @@ Key decisions:
   same-site, so no cross-origin cookie configuration required. CORS is
   still configured on the backend (via `FRONTEND_ORIGIN`) for direct calls
   and local development.
-- **Images built in CI, pulled on EC2.** The GitHub Actions workflow builds
-  the frontend and backend images and pushes them to GHCR. The instance runs
-  `docker-compose pull && up -d`. Compose defaults to local builds so the
-  stack also runs on a developer machine with no registry involved.
+- **Images built by CD, pulled on EC2.** GitHub Actions builds and publishes
+  both application images to GHCR using commit SHA tags, then deploys them
+  using the GHCR Compose overlay. The base configuration supports local builds
+  without a registry. See [Continuous Deployment](cd.md).
 - **Postgres on the same instance** with a named volume (`postgres_data`)
   so data survives container recreation.
 - **t3.micro headroom:** ~1 GiB RAM total; gunicorn runs 2 workers × 2
@@ -45,8 +45,8 @@ Flask's built-in Werkzeug server is a development server: single process,
 single-threaded by default, no supervision, and it auto-reloads on code
 changes. gunicorn is the production WSGI (Web Server Gateway Interface) server.
 It handles concurrent requests (2 workers × 2 threads), replaces dead workers 
-automatically, and supports graceful restarts so CI redeploys don't drop in-flight 
-requests.
+automatically, and supports graceful worker restarts. Replacing containers
+during deployment may still interrupt in-flight requests.
 
 The app factory pattern (`create_app()`) makes the swap seamless. Locally,
 `python app.py` runs the dev server. In the container gunicorn imports
@@ -58,11 +58,11 @@ Flask can serve static files, but nginx makes more sense because:
 
 - **It implements the single-origin decision** — the `/api/*` proxy is what
   keeps the browser talking to one place (see Key decisions above).
-- **It is build for static files** — serving the Vite build costs nginx
+- **It is built for static files** — serving the Vite build costs nginx
   almost nothing, whereas gunicorn would spend worker threads just serving the build.
 - **It owns the HTTP-layer concerns** — SPA fallback, asset caching headers,
   real-IP forwarding, and (later) TLS termination. Each is a one-liner in the
-  nginx config and a each a separate middleware in Flask.
+  nginx config and each a separate middleware in Flask.
 - **It matches standard industry practice** — reverse proxy in front, app server
   behind. Most relevant documentation assumes this format.
 
@@ -109,6 +109,9 @@ exposed to the internet. Only ports 22 and 80 are reachable on the instance.
   Port 22 is open to the world but only the private key opens the door —
   Amazon Linux key-pair instances have no password login. All five team
   machines share `indecisive-key.pem` (store at `~/.ssh/`, `chmod 400`).
+   GitHub Actions uses a separate Ed25519 deployment key authorised on the
+   same EC2 user. See [Continuous Deployment](cd.md) for credential setup,
+   host verification and rotation.
 
 ### 2. Public address
 
@@ -123,9 +126,9 @@ No Elastic IP is allocated — EIPs cost ~$3.60/month once detached or when
 the instance is stopped.
 
 > ⚠️ **Stop/start caveat:** stopping and starting the instance can assign a
-> new public IP *and* DNS name. If that happens, update `FRONTEND_ORIGIN`
-> in `/opt/indecisive/.env` and restart the backend
-> (`docker-compose up -d backend`).
+> new public IP *and* DNS name. Follow the infrastructure maintenance
+> procedure in [Continuous Deployment](cd.md) to update the GitHub secrets,
+> production origin and redeploy the intended release.
 
 ### 3. Bootstrap the instance
 
@@ -189,19 +192,22 @@ docker buildx version       # github.com/docker/buildx v0.39.1
 
 ### 4. Copy the project and configure the stack
 
-Copy the **whole project** to `/opt/indecisive` — not just the compose
-files. The compose file's `build:` contexts reference `./backend` and
-`./frontend`, so the source must be present for local builds (rsync from
-the repo root on a dev machine):
+For initial local builds only, copy the source directories and Compose files
+to `/opt/indecisive`. The base Compose file references `./backend` and
+`./frontend` as build contexts. Routine automated deployments transfer only
+the Compose files because application code is packaged in the GHCR images.
+For initial setup, run from the repository root on a developer machine:
 
 ```bash
 rsync -avz -e "ssh -i ~/.ssh/indecisive-key.pem" \
   --exclude node_modules --exclude dist --exclude .venv --exclude __pycache__ \
+  --include .env.example --exclude .env --exclude '.env.*' \
   backend frontend docker-compose.yml docker-compose.ghcr.yml .env.example \
   ec2-user@ec2-16-171-174-41.eu-north-1.compute.amazonaws.com:/opt/indecisive/
 ```
 
-Then create the real `.env`:
+On a fresh instance only, create the real `.env`. Never overwrite an existing
+production `.env` during deployment or recovery:
 
 ```bash
 cd /opt/indecisive
@@ -252,14 +258,21 @@ URL-encoded inside `DATABASE_URL` — `openssl rand -hex 32` produces only
 ### 5. Run it
 
 ```bash
-# Local builds (skeleton deploy / smoke test)
-# Note: the frontend build (npm ci + vite build) takes a few minutes on a t3.micro
+# Local builds (initial skeleton deployment)
 docker-compose up -d --build
 
-# Or pull CI-built images from GHCR (once the workflow exists)
+# Alternatively, deploy a specific published release.
+# Replace REPLACE_WITH_COMMIT_SHA with the required release SHA.
+export IMAGE_TAG="REPLACE_WITH_COMMIT_SHA"
+
 docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
-docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+
+docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build
 ```
+
+Routine production deployments are handled automatically by GitHub Actions. Manual deployment should only be performed when required for infrastructure maintenance or recovery.
+
+See [Continuous Deployment](cd.md) for operational procedures.
 
 > ⚠️ **Never run `docker-compose down -v` on the instance** unless you
 > intend to wipe the database. Plain `down` removes containers and networks
@@ -280,33 +293,21 @@ curl -i http://ec2-16-171-174-41.eu-north-1.compute.amazonaws.com/api/health
 If localhost works but the public curls fail, check the security group
 inbound rules (port 80 from `0.0.0.0/0`).
 
-## CI/CD handoff notes
+## Automated CI/CD
 
-The workflow owner (GitHub Actions `ci.yml`) should:
+Continuous integration and continuous deployment are implemented using separate GitHub Actions workflows.
 
-1. **Trigger:** every push to `main`.
-2. **Test/build checks:** frontend `npm ci && npm run build` (+ lint),
-   backend `pytest`.
-3. **Build & push images to GHCR** (`ghcr.io/toranmarriott/indecisive-frontend`
-   and `-backend`), tagged `latest` + commit SHA. Packages start private —
-   either make them public or add `GHCR_PULL_USERNAME` / `GHCR_PULL_TOKEN`
-   secrets and run `docker login ghcr.io` on the instance.
-4. **Deploy:** SSH to the instance (`EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`
-   secrets), sync `docker-compose.yml` + `docker-compose.ghcr.yml`, then:
+Pull requests are verified by `ci.yml`, while changes merged into `main` trigger `cd.yml`.
 
-   The `docker-compose.ghcr.yml` overlay replaces the local builds with the
-   GHCR images (`build: !reset null` disables the build definitions from the
-   base file). It requires Compose v2.24+ — the instance runs v5.8.1, which
-   supports it.
+The deployment workflow builds and publishes frontend and backend Docker images to GHCR using commit SHA tags, transfers the Compose configuration to EC2 and deploys the corresponding release.
 
-   ```bash
-   cd /opt/indecisive
-   docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
-   docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
-   ```
+The workflow also executes automated smoke tests against the public frontend and backend health endpoint.
 
-5. **Smoke test:**
-   `curl -fsS http://ec2-16-171-174-41.eu-north-1.compute.amazonaws.com/api/health`.
+See [Continuous Integration](ci.md) and [Continuous Deployment](cd.md) for workflow configuration, credentials, troubleshooting and recovery procedures.
+
+The `docker-compose.ghcr.yml` overlay replaces local build definitions with published GHCR images using `build: !reset null`. It requires Compose v2.24 or later.
+
+An explicit `IMAGE_TAG` environment variable must be supplied when using the GHCR overlay. The automated deployment workflow supplies this value automatically.
 
 ## Operational notes & gotchas
 
@@ -314,15 +315,20 @@ The workflow owner (GitHub Actions `ci.yml`) should:
 
 The `db` service mounts the named volume `postgres_data` at Postgres's data
 directory. The volume is managed by Docker and lives outside any container,
-so data survives restarts, redeploys and image upgrades. Lifecycle:
+so data survives normal container recreation and application redeployments.
+Routine production deployments use both Compose files and an explicit release
+SHA, as documented in [Continuous Deployment](cd.md). Do not use the base
+configuration alone to restart a GHCR release.
+
+Inspect the volume without modifying it:
 
 ```bash
-docker-compose down        # containers + network removed, volume SURVIVES
-docker-compose up -d       # new db container, same volume, data intact
-docker-compose down -v     # ⚠️ volume deleted — database wiped
-docker volume ls           # indecisive_postgres_data
+docker volume ls
 docker volume inspect indecisive_postgres_data
 ```
+
+Removing containers does not normally remove named volumes. Never use
+`docker-compose down -v` for routine production maintenance.
 
 ### Port map
 
@@ -345,15 +351,17 @@ only from inside its own container (symptom: 502 through the proxy).
 `build: !reset null` is a Compose v2.24+ YAML tag meaning "remove the value
 defined by the base file." Some IDE YAML schemas (`compose-spec.json`) don't
 recognise the tag yet and show a false-positive *"Unresolved tag"* warning.
-The file is correct — verify with `docker-compose config` if unsure.
+To verify image resolution, supply a release SHA and use
+`docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml config --images`.
+Avoid sharing full Compose configuration output, which may contain secrets.
 
 ### Backend env var precedence
 
-`app.py` calls `load_dotenv(backend/.env)` at startup, which would shadow
-compose-level values with dev defaults. The compose file therefore sets
-`FRONTEND_ORIGIN`, `DATABASE_URL` and `SECRET_KEY` under `environment:`
-explicitly — container environment variables take precedence over
-`.env`-loaded ones.
+`app.py` calls `load_dotenv(backend/.env)` at startup. By default,
+`load_dotenv()` does not override existing environment variables. Compose
+explicitly supplies `FRONTEND_ORIGIN`, `DATABASE_URL` and `SECRET_KEY`
+under `environment:`, so production values take precedence over local
+`.env` defaults.
 
 ## Future considerations
 
