@@ -32,6 +32,10 @@ CATALOGUE = {
 
 AREA_IDS = {"French": {"1"}, "Italian": {"2", "3"}, "Jamaican": set()}
 
+
+def ranked(recipe, *matches):
+    return {**recipe, "score": len(matches), "matched_preferences": list(matches)}
+
 UPSTREAM = (
     {"error": {"code": "UPSTREAM_ERROR", "message": "The recipe service is currently unavailable."}},
     502,
@@ -56,28 +60,38 @@ def test_recommendations(client):
 
     # Both empty returns every recipe
     assert response.status_code == 200
-    assert response.json == {"recipes": [CHICKEN, SEAFOOD, BEEF]}
+    assert response.json == {"recipes": [ranked(CHICKEN), ranked(SEAFOOD), ranked(BEEF)]}
 
 
 def test_categories_are_or(client):
     response = post(client, {"categories": ["Chicken", "Seafood"], "areas": []})
 
     assert response.status_code == 200
-    assert response.json == {"recipes": [CHICKEN, SEAFOOD]}
+    assert response.json == {"recipes": [
+        ranked(CHICKEN, {"question": "categories", "value": "Chicken"}),
+        ranked(SEAFOOD, {"question": "categories", "value": "Seafood"}),
+    ]}
 
 
 def test_categories_and_areas_are_and(client):
     response = post(client, {"categories": ["Chicken", "Seafood"], "areas": ["Italian"]})
 
     assert response.status_code == 200
-    assert response.json == {"recipes": [SEAFOOD]}
+    assert response.json == {"recipes": [ranked(
+        SEAFOOD,
+        {"question": "categories", "value": "Seafood"},
+        {"question": "areas", "value": "Italian"},
+    )]}
 
 
 def test_areas_only(client):
     response = post(client, {"categories": [], "areas": ["Italian"]})
 
     assert response.status_code == 200
-    assert response.json == {"recipes": [SEAFOOD, BEEF]}
+    assert response.json == {"recipes": [
+        ranked(SEAFOOD, {"question": "areas", "value": "Italian"}),
+        ranked(BEEF, {"question": "areas", "value": "Italian"}),
+    ]}
 
 
 # No matches

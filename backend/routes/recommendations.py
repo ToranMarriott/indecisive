@@ -2,7 +2,8 @@ from flask import Blueprint, request
 
 from services.recipe_api import error_json_response
 from services.recipe_filters import get_recipe_ids_by_area
-from services.recommendations import load_catalogue, recommend
+from services.recipe_ranking import rank_recipes
+from services.recommendations import load_catalogue
 
 recommendations_bp = Blueprint("recommendations", __name__)
 
@@ -63,12 +64,19 @@ def recommendations():
     # OR across selected areas; None means "don't filter on area"
     area_ids = None
     if body["areas"]:
-        area_ids = set()
+        # Start a lookup for recipes found in the selected cuisines
+        area_ids = {}
         for area in body["areas"]:
+            # Ask the recipe API for IDs in this cuisine
             ids, status = get_recipe_ids_by_area(area)
             if status != 200:
                 return ids, status
-            area_ids |= ids
+            for recipe_id in ids:
+                # Create a list the first time this recipe appears
+                if recipe_id not in area_ids:
+                    area_ids[recipe_id] = []
+                # A recipe may match more than one selected cuisine
+                area_ids[recipe_id].append(area)
 
     answers = {"categories": body["categories"], "areas": body["areas"]}
-    return {"recipes": recommend(answers, catalogue["recipes"], area_ids)}, 200
+    return {"recipes": rank_recipes(answers, catalogue["recipes"], area_ids)}, 200
