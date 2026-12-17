@@ -2,7 +2,10 @@ name: Run deployment
 on:
   push:
     branches:
-      - cd/automated-deployment
+      - main
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
 jobs:
   build-and-publish:
     runs-on: ubuntu-22.04
@@ -41,12 +44,33 @@ jobs:
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/indecisive-deploy
           chmod 400 ~/.ssh/indecisive-deploy
           printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh-keygen -F "$EC2_HOST" -f ~/.ssh/known_hosts
       - name: authenticate EC2
+        run: ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" "pwd"
+      - name: Transfer Compose files
         run: |
-          ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" "pwd"
+          scp -i ~/.ssh/indecisive-deploy -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes \
+          -o IdentitiesOnly=yes \
+          docker-compose.yml docker-compose.ghcr.yml \
+          "$EC2_USER@$EC2_HOST:/opt/indecisive/"
+      - name: Deploy images
+        run: |
+          ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes \
+          -o IdentitiesOnly=yes \
+          "$EC2_USER@$EC2_HOST" \
+          "set -e
+          cd /opt/indecisive
+          export IMAGE_TAG=$IMAGE_TAG
+          docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+          docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build"
+      - name: Smoke tests
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --connect-timeout 10 --max-time 30 "http://$EC2_HOST/api/health"
+          curl -fsS --retry 5 --retry-delay 5 --connect-timeout 10 --max-time 30 "http://$EC2_HOST/"
     env:
       EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
       EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
       EC2_HOST: ${{ secrets.EC2_HOST }}
       EC2_USER: ${{ secrets.EC2_USER }}
+      IMAGE_TAG: ${{ github.sha }}
