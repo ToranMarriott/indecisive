@@ -76,6 +76,13 @@ export default function QuestionnairePage() {
         A few quick questions to help us find something you'll love.
       </p>
 
+      <div className="questionnaire-eating-preference">
+        <button className="questionnaire-eating-in">Eating In</button>
+        <button className="questionnaire-eating-out">
+          Eating Out. Coming soon.{" "}
+        </button>
+      </div>
+
       <form onSubmit={handleSubmit} className="questionnaire-form">
         <div className="progress-container">
           <p className="questionnaire-progress-label">
