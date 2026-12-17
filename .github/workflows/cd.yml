@@ -41,6 +41,7 @@ jobs:
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/indecisive-deploy
           chmod 400 ~/.ssh/indecisive-deploy
           printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh-keygen -F "$EC2_HOST" -f ~/.ssh/known_hosts
       - name: authenticate EC2
         run: |
           ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" "pwd"
