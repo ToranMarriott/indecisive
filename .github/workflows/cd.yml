@@ -1,0 +1,15 @@
+name: Run deployment
+on: 
+  pull_request:
+    branches: 
+      - main
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Pull repo
+        uses: actions/checkout@v7
+      - name: Build frontend image
+        run: docker build -t indecisive-frontend ./frontend
+      - name: Build backend image
+        run: docker build -t indecisive-backend ./backend
