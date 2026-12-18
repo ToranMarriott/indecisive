@@ -1,5 +1,5 @@
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import QuestionnairePage from "../src/pages/QuestionnairePage/QuestionnairePage";
+import QuestionnairePage from "../../src/pages/QuestionnairePage/QuestionnairePage";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -14,6 +14,23 @@ const TestRecommendationsPage = () => {
       <p>Cuisines: {location.state.areas.join(", ")}</p>
     </div>
   );
+};
+
+function MockRecommendationsPage() {
+  const location = useLocation();
+
+  return (
+    <div>
+      <h1>Recommendations Page</h1>
+      <p>Categories: {location.state.categories.join(", ")}</p>
+      <p>Cuisines: {location.state.areas.join(", ")}</p>
+    </div>
+  );
+}
+
+const mockPreviousQuestionnaireAnswers = {
+  categories: ["Chicken"],
+  areas: ["Indian"],
 };
 
 describe("Questionnaire", () => {
@@ -247,5 +264,91 @@ describe("Questionnaire", () => {
     expect(screen.getByText("Categories: Chicken")).toBeTruthy();
 
     expect(screen.getByText("Cuisines: Italian")).toBeTruthy();
+  });
+
+  it("restores previously selected answers when returning to the questionnaire", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/questionnaire",
+            state: mockPreviousQuestionnaireAnswers,
+          },
+        ]}
+      >
+        <QuestionnairePage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("button", { name: "Remove Chicken" })).toBeTruthy();
+
+    const nextButton = screen.getByRole("button", { name: "Next" });
+
+    await userEvent.click(nextButton);
+
+    expect(
+      await screen.findByRole("button", { name: "Remove Indian" }),
+    ).toBeTruthy();
+  });
+
+  it("allows users to update previous answers and submit the updated preferences", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/questionnaire",
+            state: mockPreviousQuestionnaireAnswers,
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/questionnaire" element={<QuestionnairePage />} />
+          <Route
+            path="/recommendations"
+            element={<MockRecommendationsPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const chickenPill = screen.getByRole("button", { name: "Remove Chicken" });
+
+    await userEvent.click(chickenPill);
+
+    const selectFoodCategory = screen.getByRole("combobox", {
+      name: "Select food categories",
+    });
+
+    await userEvent.selectOptions(selectFoodCategory, "Seafood");
+
+    const nextButton = screen.getByRole("button", { name: "Next" });
+
+    await userEvent.click(nextButton);
+
+    const selectCuisineCategory = screen.getByRole("combobox", {
+      name: "Select cuisines",
+    });
+
+    const indianCuisine = screen.getByRole("button", { name: "Remove Indian" });
+
+    await userEvent.click(indianCuisine);
+
+    await userEvent.selectOptions(selectCuisineCategory, "Italian");
+
+    const submitButton = screen.getByRole("button", { name: "Submit" });
+
+    await userEvent.click(submitButton);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Recommendations Page",
+      }),
+    ).toBeTruthy();
+
+    expect(screen.getByText("Categories: Seafood")).toBeTruthy();
+
+    expect(screen.getByText("Cuisines: Italian")).toBeTruthy();
+
+    expect(screen.queryByText("Categories: Chicken")).toBeNull();
   });
 });
