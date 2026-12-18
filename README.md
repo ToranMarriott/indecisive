@@ -78,6 +78,35 @@ npm test
 
 Tests run in watch mode by default, automatically rerunning when relevant files change. Press q or Ctrl + C to exit watch mode.
 
+### Database
+
+The local development database runs as `postgres:17-alpine` in Docker — the
+same major version as production — published on host port **5433**, so a
+Homebrew Postgres on 5432 can keep running undisturbed. Two databases are
+created on the one container:
+
+| Database         | Purpose                                                        |
+|------------------|----------------------------------------------------------------|
+| `indecisive_test`| **The database you work against locally** — the test suite uses it, and it's what `db-psql` and `db-migrate` target |
+| `indecisive`     | Development database — primarily seeded and accessed on the EC2 instance |
+
+From the repository root:
+
+```bash
+make db-start    # start the container and create both databases
+make db-reset    # drop the volume and start fresh
+make db-migrate  # apply pending migrations to the test database
+make db-psql     # open a psql shell in the test database
+make db-stop     # stop the container (data is kept)
+```
+
+Freshly created databases are initialised with the baseline schema
+(`backend/database/schema.sql`) and seed data (`backend/database/seed.sql`),
+then brought up to date with `make db-migrate`. The test suite's reset
+fixture rebuilds the schema the same way — by replaying every file in
+`backend/database/migrations/` — so tables defined in migrations survive
+the reset between tests.
+
 ### Backend
 
 From the repository root:
@@ -99,12 +128,27 @@ curl http://localhost:5000/api/health
 ```
 The endpoint should return: {"status": "ok"}
 
-To run backend tests:
+### Backend Testing
+
+Backend tests are written using pytest and located in the `backend/tests/`
+directory. Run them from the `backend` directory with the virtual
+environment activated:
+
 ```bash
 cd backend
 source .venv/bin/activate
 python -m pytest
 ```
+
+Database-backed tests connect to the `indecisive_test` database using
+`TEST_DATABASE_URL` from `backend/.env`. The test fixtures open the
+connection once per run and reset the database before every test, so tests
+always start from a clean, correctly-structured database. The connection is
+guarded: a URL that doesn't point at a database named like a test database
+is refused, so a test run can never reach the development database.
+
+If `TEST_DATABASE_URL` is unset (e.g. a fresh clone without `backend/.env`,
+or CI), the database-backed tests skip rather than fail.
 
 The .env file sets FRONTEND_ORIGIN, which defaults to
 http://localhost:5173 for local development. In production this becomes
@@ -112,6 +156,52 @@ the instance's public DNS name (http://ec2-...compute.amazonaws.com, no
 port) because nginx serves the frontend and proxies /api/* on a single
 origin. See [docs/deployment.md](docs/deployment.md) for the full
 environment variable reference.
+
+### Database Migrations
+
+Schema changes are made through ordered, numbered SQL files in
+`backend/database/migrations/` (e.g. `002_add_ingredients_table.sql`).
+Applied versions are tracked in the `schema_migrations` table, so applying
+migrations never destroys existing data — only migrations that haven't been
+applied yet are executed, each inside its own transaction.
+
+To apply pending migrations to the test database (the database you work
+against locally):
+
+```bash
+make db-migrate
+```
+
+**Writing a migration:** create `backend/database/migrations/NNN_description.sql`
+with the next number, using idempotent DDL (`CREATE TABLE IF NOT EXISTS`,
+`ADD COLUMN IF NOT EXISTS`, ...) and recording its own version, e.g.:
+
+```sql
+INSERT INTO schema_migrations (version, filename)
+VALUES (2, '002_description.sql')
+ON CONFLICT (version) DO NOTHING;
+```
+
+**Applying migrations to an existing database** (including production on
+the EC2 instance): the runner is idempotent and safe to re-run, so simply
+run `make db-migrate` again after pulling new migrations. Databases created
+before the migration runner existed are brought up to date automatically —
+the tracking table is created if missing, and the baseline migration
+(`001`) records the starting version without touching any data.
+
+To migrate a database other than the test one (e.g. the local dev
+database), call the runner directly:
+
+```bash
+./scripts/db-migrate.sh        # targets the dev database
+./scripts/db-migrate.sh test   # targets the test database
+```
+
+> ⚠️ On the EC2 instance the database has no published port, so migrations
+> are applied through the container: `docker-compose exec db psql ...`, or
+> by copying the migrations directory to the instance and running the same
+> SQL. Never run `docker-compose down -v` — it deletes the `postgres_data`
+> volume. See [docs/deployment.md](docs/deployment.md).
 
 ## Environment Variables
 

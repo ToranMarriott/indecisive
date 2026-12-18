@@ -1,0 +1,11 @@
+-- Seed data for the indecisive development database.
+--
+-- Applied by scripts/setup-dev-db.sh when a fresh database is created.
+-- Keep it idempotent (ON CONFLICT DO NOTHING) so re-running is harmless.
+--
+-- NOTE: the test database is initialised with the baseline schema only —
+-- tests create their own data through fixtures, so seed data does not
+-- leak into test runs.
+
+-- No application tables yet (models land in a later milestone).
+-- Add seed rows here once backend/models/ has something to populate.
