@@ -151,8 +151,21 @@ From the repository root, with a `.env` created from `.env.example`:
 docker compose up -d --build
 ```
 
-On the EC2 instance, CI-built images are used instead of local builds
-(the instance's compose command is `docker-compose`, hyphenated):
+### Continuous Integration and Deployment
+
+Pull requests are automatically verified using GitHub Actions. Changes merged into `main` trigger the continuous deployment pipeline, which builds, publishes and deploys the application to EC2.
+
+Production images are versioned using Git commit SHA tags, allowing releases to be identified and redeployed explicitly.
+
+### Technical Documentation
+
+| Document | Description |
+|---|---|
+| [Design System](docs/design-system.md) | Shared styling, typography and design tokens |
+| [Continuous Integration](docs/ci.md) | Automated checks and branch protection |
+| [Continuous Deployment](docs/cd.md) | Automated deployment, credentials and recovery procedures |
+| [Deployment Infrastructure](docs/deployment.md) | EC2 architecture, configuration and infrastructure setup |
+
 
 ```bash
 docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
