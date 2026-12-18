@@ -8,6 +8,21 @@ DEV_DB_URL = "postgresql://indecisive:indecisive@localhost:5433/indecisive"
 
 # Database connectivity
 
+def test_connectivity_without_test_guard(monkeypatch):
+    """The default (non-guarded) connection — the one app.py uses — can
+    connect to any database, including the dev one."""
+    monkeypatch.setenv("DATABASE_URL", DEV_DB_URL)
+    db = DatabaseConnection()
+
+    db.connect()
+    try:
+        assert db.execute("SELECT current_database() AS name") == [
+            {"name": "indecisive"}
+        ]
+    finally:
+        db.close()
+
+
 def test_connectivity_select_one(db):
     # The test database answers a query
     assert db.execute("SELECT 1 AS one") == [{"one": 1}]
@@ -33,6 +48,19 @@ def test_guard_rejects_the_development_database(monkeypatch):
         pytest.skip("DATABASE_URL is not set")
 
     monkeypatch.setenv("TEST_DATABASE_URL", dev_url)
+    db = DatabaseConnection(env_var="TEST_DATABASE_URL", require_test_database=True)
+
+    with pytest.raises(Exception, match="does not look like a test database"):
+        db.connect()
+
+
+def test_guard_rejects_a_non_test_database_name(monkeypatch):
+    """Any database that isn't a test database is refused — e.g. a
+    developer who pointed TEST_DATABASE_URL at `myapp` by mistake."""
+    monkeypatch.setenv(
+        "TEST_DATABASE_URL",
+        "postgresql://indecisive:indecisive@localhost:5433/myapp",
+    )
     db = DatabaseConnection(env_var="TEST_DATABASE_URL", require_test_database=True)
 
     with pytest.raises(Exception, match="does not look like a test database"):
@@ -184,6 +212,18 @@ def test_execute_returns_dict_rows(db):
     assert db.execute("SELECT id FROM guard_smoke ORDER BY id") == [{"id": 1}]
 
 
+def test_execute_with_multiple_params(db):
+    db.execute("CREATE TABLE param_probe (id int, name text)")
+    db.execute(
+        "INSERT INTO param_probe (id, name) VALUES (%s, %s)", [1, "one"]
+    )
+    db.execute("INSERT INTO param_probe (id, name) VALUES (%s, %s)", [2, "two"])
+    assert db.execute("SELECT id, name FROM param_probe ORDER BY id") == [
+        {"id": 1, "name": "one"},
+        {"id": 2, "name": "two"},
+    ]
+
+
 def test_execute_without_params(db):
     assert db.execute("SELECT 1 AS one") == [{"one": 1}]
 
@@ -215,6 +255,14 @@ def test_seed_with_missing_file_raises(db, tmp_path):
         db.seed(str(tmp_path / "nope.sql"))
 
 
+def test_seed_before_connect_raises(monkeypatch):
+    monkeypatch.setenv("TEST_DATABASE_URL", TEST_DB_URL)
+    db = DatabaseConnection(env_var="TEST_DATABASE_URL", require_test_database=True)
+
+    with pytest.raises(Exception, match="was never opened"):
+        db.seed("some_file.sql")
+
+
 # close()
 
 def test_close_is_idempotent(monkeypatch):
@@ -225,3 +273,16 @@ def test_close_is_idempotent(monkeypatch):
     db.connect()
     db.close()
     db.close()  # already closed
+
+
+def test_query_after_close_raises(monkeypatch):
+    """close() resets the connection, so execute() must refuse again —
+    the same guard as never having connected."""
+    monkeypatch.setenv("TEST_DATABASE_URL", TEST_DB_URL)
+    db = DatabaseConnection(env_var="TEST_DATABASE_URL", require_test_database=True)
+
+    db.connect()
+    db.close()
+
+    with pytest.raises(Exception, match="was never opened"):
+        db.execute("SELECT 1")
