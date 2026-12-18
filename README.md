@@ -101,7 +101,11 @@ make db-stop     # stop the container (data is kept)
 ```
 
 Freshly created databases are initialised with the baseline schema
-(`backend/database/schema.sql`) and seed data (`backend/database/seed.sql`).
+(`backend/database/schema.sql`) and seed data (`backend/database/seed.sql`),
+then brought up to date with `make db-migrate`. The test suite's reset
+fixture rebuilds the schema the same way — by replaying every file in
+`backend/database/migrations/` — so tables defined in migrations survive
+the reset between tests.
 
 ### Backend
 

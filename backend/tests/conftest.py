@@ -4,7 +4,12 @@ import pytest
 from app import create_app
 from database.connection import DatabaseConnection
 
-SCHEMA_FILE = Path(__file__).parent.parent / "database" / "schema.sql"
+MIGRATIONS_DIR = Path(__file__).parent.parent / "database" / "migrations"
+
+
+def apply_migrations(db):
+    for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        db.execute(migration.read_text())
 
 
 @pytest.fixture(scope="session")
@@ -32,7 +37,7 @@ def reset_test_database(db):
     for row in rows:
         db.execute(f'DROP TABLE IF EXISTS "{row["tablename"]}" CASCADE')
 
-    db.seed(str(SCHEMA_FILE))
+    apply_migrations(db)
 
 
 @pytest.fixture
