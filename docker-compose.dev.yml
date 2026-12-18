@@ -1,0 +1,16 @@
+# Overlay for running the database locally
+#
+# Publishes the db service on host port 5433 (brew's Postgres keeps 5432)
+# and creates the dev/test databases on first initialisation via an init
+# script. Used by the Make commands:
+#   make db-start
+#   make db-reset
+
+# See scripts/setup-dev-db.sh for the full workflow
+
+services:
+  db:
+    ports:
+      - "5433:5432"
+    volumes:
+      - ../backend/tests/db/init-dev-databases.sql:/docker-entrypoint-initdb.d/init-dev-databases.sql:ro
