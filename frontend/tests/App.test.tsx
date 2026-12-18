@@ -1,4 +1,5 @@
 import { MemoryRouter } from "react-router";
+import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import App from "../src/App";
 
@@ -9,6 +10,8 @@ describe("App", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("heading", { name: "Home Page." })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Hungry. Indecisive." }),
+    ).toBeInTheDocument();
   });
 });

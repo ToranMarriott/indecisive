@@ -1,0 +1,77 @@
+.recipe-carousel {
+  width: 100%;
+  overflow: hidden;
+  padding-block: var(--space-lg);
+}
+
+.recipe-carousel-track {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  animation: carousel-scroll 80s linear infinite;
+}
+
+.recipe-carousel-group {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-lg);
+  padding-inline-end: var(--space-lg);
+  flex-shrink: 0;
+}
+
+.recipe-carousel-track .recipe-card {
+  flex: 0 0 16rem;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.recipe-carousel-track:hover,
+.recipe-carousel-track:focus-within {
+  animation-play-state: paused;
+}
+
+.recipe-carousel-track .recipe-card:hover,
+.recipe-carousel-track .recipe-card:focus-within {
+  transform: scale(1.05);
+  z-index: 1;
+}
+
+.recipe-carousel-track.is-paused {
+  animation-play-state: paused;
+}
+
+@keyframes carousel-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 600px) {
+  .recipe-carousel-track .recipe-card {
+    flex-basis: 13rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recipe-carousel {
+    overflow-x: auto;
+  }
+
+  .recipe-carousel-track {
+    animation: none;
+  }
+
+  .recipe-carousel-track .recipe-card {
+    transition: none;
+  }
+
+  .recipe-carousel-track .recipe-card:hover,
+  .recipe-carousel-track .recipe-card:focus-within {
+    transform: none;
+  }
+}
