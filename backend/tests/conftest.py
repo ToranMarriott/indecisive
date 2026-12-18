@@ -1,5 +1,39 @@
+import os
+from pathlib import Path
 import pytest
 from app import create_app
+from database.connection import DatabaseConnection
+
+SCHEMA_FILE = Path(__file__).parent.parent / "database" / "schema.sql"
+
+
+@pytest.fixture(scope="session")
+def db():
+    if not os.getenv("TEST_DATABASE_URL"):
+        pytest.skip(
+            "TEST_DATABASE_URL is not set — run `make db-start` from the "
+            "repository root and add the local DB URLs to backend/.env "
+            "(see backend/.env.example)"
+        )
+    db = DatabaseConnection(env_var="TEST_DATABASE_URL", require_test_database=True)
+    db.connect()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@pytest.fixture(autouse=True)
+def reset_test_database(db):
+    rows = db.execute(
+        "SELECT tablename FROM pg_tables "
+        "WHERE schemaname = 'public' AND tablename <> 'schema_migrations'"
+    ) or []
+    for row in rows:
+        db.execute(f'DROP TABLE IF EXISTS "{row["tablename"]}" CASCADE')
+
+    db.seed(str(SCHEMA_FILE))
+
 
 @pytest.fixture
 def client():
