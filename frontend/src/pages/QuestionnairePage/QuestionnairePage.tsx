@@ -4,6 +4,13 @@ import { Link, useNavigate, useLocation } from "react-router";
 import "./QuestionnairePage.css";
 import Question from "./Question";
 import type { QuestionnaireAnswers } from "../../types/questionnaire";
+import {
+  HouseIcon,
+  ForkKnifeIcon,
+  ShuffleIcon,
+  ArrowRightIcon,
+  ArrowLeftIcon,
+} from "@phosphor-icons/react";
 
 export default function QuestionnairePage() {
   const location = useLocation();
@@ -83,9 +90,13 @@ export default function QuestionnairePage() {
       </p>
 
       <div className="questionnaire-eating-preference">
-        <button className="questionnaire-eating-in">Eating In</button>
+        <button className="questionnaire-eating-in">
+          {" "}
+          <HouseIcon size={20} aria-hidden="true" />
+          Eating In
+        </button>
         <button className="questionnaire-eating-out">
-          Eating Out. Coming soon.{" "}
+          <ForkKnifeIcon size={20} aria-hidden="true" /> Eating Out.
         </button>
       </div>
 
@@ -142,7 +153,7 @@ export default function QuestionnairePage() {
               onClick={handleBack}
               className="button-secondary"
             >
-              Back
+              <ArrowLeftIcon size={18} aria-hidden="true" /> Back
             </button>
           )}
 
@@ -164,7 +175,7 @@ export default function QuestionnairePage() {
               onClick={handleNext}
               className="button-primary questionnaire-next-button"
             >
-              Next
+              Next <ArrowRightIcon size={18} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -172,6 +183,7 @@ export default function QuestionnairePage() {
       <div className="questionnaire-surprise">
         <p className="questionnaire-surprise-text">Not sure what you fancy</p>
         <Link to="#" className="questionnaire-surprise-link">
+          <ShuffleIcon size={18} aria-hidden="true" />
           Surprise me with something random
         </Link>
       </div>

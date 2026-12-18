@@ -38,16 +38,13 @@ describe("Recommendations service", () => {
 
     await getRecommendations(mockQuestionnaireAnswers);
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:5000/api/recommendations",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(mockQuestionnaireAnswers),
+    expect(mockFetch).toHaveBeenCalledWith("/api/recommendations", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify(mockQuestionnaireAnswers),
+    });
   });
 
   test("returns the parsed recipe data", async () => {
@@ -58,16 +55,13 @@ describe("Recommendations service", () => {
 
     const result = await getRecommendations(mockQuestionnaireAnswers);
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:5000/api/recommendations",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(mockQuestionnaireAnswers),
+    expect(mockFetch).toHaveBeenCalledWith("/api/recommendations", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify(mockQuestionnaireAnswers),
+    });
 
     expect(result).toEqual(mockRecommendationResponse);
   });

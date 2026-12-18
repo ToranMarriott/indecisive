@@ -1,4 +1,6 @@
 .recipe-card {
+  width: 100%;
+  max-width: 20rem;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -59,10 +61,11 @@
 .recipe-card-category {
   background-color: #dce5d8;
   color: var(--color-primary);
-  padding: 5px 10px;
+  padding: 0.3125rem 0.625rem;
   border-radius: var(--radius-sm);
   font-size: 0.8rem;
   font-weight: 500;
+  margin-left: -0.125rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

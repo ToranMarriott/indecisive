@@ -5,6 +5,7 @@ import type { QuestionnaireAnswers } from "../../types/questionnaire";
 import { getRecommendations } from "../../services/recommendations";
 import type { Recipe } from "../../types/recipe";
 import RecipeCard from "../../components/RecipeCard";
+import { WarningCircleIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 
 export default function RecommendationsPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -16,10 +17,6 @@ export default function RecommendationsPage() {
   const navigate = useNavigate();
 
   const questionnaireAnswers: QuestionnaireAnswers | null = location.state;
-
-  console.log(questionnaireAnswers);
-
-  console.log(recipes);
 
   useEffect(() => {
     if (!questionnaireAnswers) {
@@ -88,12 +85,15 @@ export default function RecommendationsPage() {
   if (error) {
     return (
       <div className="recommendations-status">
+        <WarningCircleIcon
+          size={40}
+          className="recommendations-error-icon"
+          aria-hidden="true"
+        />
         <h2 className="recommendations-status-heading">Something went wrong</h2>
-
         <p className="recommendations-status-message" role="alert">
           {error}
         </p>
-
         <button className="button-primary" onClick={handleRetry}>
           Retry
         </button>
@@ -104,6 +104,11 @@ export default function RecommendationsPage() {
   if (recipes.length === 0) {
     return (
       <div className="recommendations-status">
+        <MagnifyingGlassIcon
+          size={40}
+          className="recommendations-empty-icon"
+          aria-hidden="true"
+        />
         <h2 className="recommendations-status-heading">
           No suitable recipes found
         </h2>

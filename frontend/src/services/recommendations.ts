@@ -4,7 +4,7 @@ import type { RecommendationsResponse } from "../types/recipe";
 const getRecommendations = async (
   questionnaireAnswers: QuestionnaireAnswers,
 ): Promise<RecommendationsResponse> => {
-  const response = await fetch("http://127.0.0.1:5000/api/recommendations", {
+  const response = await fetch("/api/recommendations", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -18,7 +18,6 @@ const getRecommendations = async (
     );
   }
   const data = await response.json();
-  console.log(data);
   return data;
 };
 
