@@ -24,9 +24,9 @@ export function RecipeCarousel({ recipes }: RecipeCarouselProps) {
             return <RecipeCard key={recipe.id} {...recipe} />;
           })}
         </div>
-        <div className="recipe-carousel-group" aria-hidden="true" inert>
+        <div className="recipe-carousel-group" aria-hidden="true">
           {recipes.map((recipe) => {
-            return <RecipeCard key={recipe.id} {...recipe} />;
+            return <RecipeCard key={recipe.id} {...recipe} tabIndex={-1} />;
           })}
         </div>
       </div>
