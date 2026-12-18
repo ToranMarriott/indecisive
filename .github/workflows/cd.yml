@@ -1,0 +1,76 @@
+name: Run deployment
+on:
+  push:
+    branches:
+      - main
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Pull repo
+        uses: actions/checkout@v7
+      - name: Build frontend image
+        run: docker build -t "$FRONTEND_IMAGE" ./frontend
+      - name: Build backend image
+        run: docker build -t "$BACKEND_IMAGE" ./backend
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish frontend image
+        run: docker push "$FRONTEND_IMAGE"
+      - name: Publish backend image
+        run: docker push "$BACKEND_IMAGE"
+    permissions:
+      contents: read
+      packages: write
+    env:
+      FRONTEND_IMAGE: ghcr.io/toranmarriott/indecisive-frontend:${{ github.sha }}
+      BACKEND_IMAGE: ghcr.io/toranmarriott/indecisive-backend:${{ github.sha }}
+  deploy:
+    runs-on: ubuntu-22.04
+    needs: build-and-publish
+    steps:
+      - name: Pull repo
+        uses: actions/checkout@v7
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/indecisive-deploy
+          chmod 400 ~/.ssh/indecisive-deploy
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: authenticate EC2
+        run: ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes "$EC2_USER@$EC2_HOST" "pwd"
+      - name: Transfer Compose files
+        run: |
+          scp -i ~/.ssh/indecisive-deploy -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes \
+          -o IdentitiesOnly=yes \
+          docker-compose.yml docker-compose.ghcr.yml \
+          "$EC2_USER@$EC2_HOST:/opt/indecisive/"
+      - name: Deploy images
+        run: |
+          ssh -i ~/.ssh/indecisive-deploy -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes \
+          -o IdentitiesOnly=yes \
+          "$EC2_USER@$EC2_HOST" \
+          "set -e
+          cd /opt/indecisive
+          export IMAGE_TAG=$IMAGE_TAG
+          docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+          docker-compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-build"
+      - name: Smoke tests
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --connect-timeout 10 --max-time 30 "http://$EC2_HOST/api/health"
+          curl -fsS --retry 5 --retry-delay 5 --connect-timeout 10 --max-time 30 "http://$EC2_HOST/"
+    env:
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      IMAGE_TAG: ${{ github.sha }}

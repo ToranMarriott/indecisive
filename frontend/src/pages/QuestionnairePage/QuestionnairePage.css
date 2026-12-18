@@ -30,6 +30,14 @@
   border-radius: var(--radius-md);
 }
 
+.questionnaire-eating-in,
+.questionnaire-eating-out {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
 .questionnaire-eating-in {
   background-color: var(--color-primary);
   color: var(--color-surface);
@@ -190,6 +198,10 @@
   min-width: 7rem;
   font-size: 1rem;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
 }
 
 .questionnaire-next-button {
@@ -209,6 +221,10 @@
 }
 
 .questionnaire-surprise-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
   font-size: 1rem;
   font-weight: 500;
   color: var(--color-primary);
