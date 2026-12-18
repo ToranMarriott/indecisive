@@ -3,7 +3,7 @@ import "./App.css";
 import { Routes, Route } from "react-router";
 
 import MainLayout from "./layouts/MainLayout";
-import HomePage from "./pages/HomePage/HomePage";
+import { HomePage } from "./pages/HomePage/HomePage";
 import QuestionnairePage from "./pages/QuestionnairePage/QuestionnairePage";
 import RecommendationsPage from "./pages/RecommendationsPage/RecommendationsPage";
 import RecipePage from "./pages/RecipePage/RecipePage";
