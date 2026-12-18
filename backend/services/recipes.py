@@ -1,4 +1,5 @@
 from services.recommendations import load_catalogue
+from random import sample
 
 
 def get_recipes(limit):
@@ -6,6 +7,7 @@ def get_recipes(limit):
     if status != 200:
         return (catalogue, status)
     recipes = list(catalogue["recipes"].values())
-    return (recipes[:limit], status)
+    return (sample(recipes, min(limit, len(recipes))), status)
+
 
 print(get_recipes(3))

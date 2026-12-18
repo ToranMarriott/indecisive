@@ -8,7 +8,7 @@
   display: flex;
   align-items: stretch;
   width: max-content;
-  animation: carousel-scroll 80s linear infinite;
+  animation: carousel-scroll 160s linear infinite;
 }
 
 .recipe-carousel-group {
@@ -19,16 +19,32 @@
   flex-shrink: 0;
 }
 
+/* Recipe cards */
+
 .recipe-carousel-track .recipe-card {
   flex: 0 0 16rem;
+  min-width: 0;
+  height: auto;
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
 }
 
-.recipe-carousel-track:hover,
-.recipe-carousel-track:focus-within {
-  animation-play-state: paused;
+.recipe-carousel-track .recipe-card-image {
+  aspect-ratio: 16 / 10;
+}
+
+.recipe-carousel-track .recipe-card-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+  height: calc(2.8em + var(--space-md));
+}
+
+.recipe-carousel-track .recipe-card-details {
+  gap: var(--space-sm);
 }
 
 .recipe-carousel-track .recipe-card:hover,
@@ -37,9 +53,32 @@
   z-index: 1;
 }
 
+/* Animation controls */
+
+.recipe-carousel-track:hover,
+.recipe-carousel-track:focus-within,
 .recipe-carousel-track.is-paused {
   animation-play-state: paused;
 }
+
+.pause-carousel-btn {
+  display: block;
+  margin: 0 var(--space-lg) var(--space-md) auto;
+  padding: var(--space-sm) var(--space-md);
+  background: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.pause-carousel-btn:hover {
+  background-color: var(--color-secondary);
+}
+
+/* Animation */
 
 @keyframes carousel-scroll {
   from {
@@ -51,11 +90,15 @@
   }
 }
 
+/* Mobile */
+
 @media (max-width: 600px) {
   .recipe-carousel-track .recipe-card {
     flex-basis: 13rem;
   }
 }
+
+/* Accessibility */
 
 @media (prefers-reduced-motion: reduce) {
   .recipe-carousel {
@@ -73,5 +116,13 @@
   .recipe-carousel-track .recipe-card:hover,
   .recipe-carousel-track .recipe-card:focus-within {
     transform: none;
+  }
+
+  .recipe-carousel-group[aria-hidden="true"] {
+    display: none;
+  }
+
+  .pause-carousel-btn {
+    display: none;
   }
 }

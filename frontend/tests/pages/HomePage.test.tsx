@@ -24,7 +24,7 @@ const renderHomePage = () => {
 describe("HomePage", () => {
   beforeEach(() => {
     vi.mocked(getRecipes).mockReset();
-    vi.mocked(getRecipes).mockResolvedValue([]);
+    vi.mocked(getRecipes).mockReturnValue(new Promise(() => {}));
   });
 
   test("renders with heading", () => {
@@ -102,7 +102,7 @@ describe("HomePage", () => {
         thumbnail: "https://www.example.com/example-img",
       },
     ]);
-    renderHomePage()
+    renderHomePage();
     expect(await screen.findAllByRole("article")).toHaveLength(3);
   });
 });

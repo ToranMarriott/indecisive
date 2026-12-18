@@ -3,7 +3,6 @@ import createFetchMock from "vitest-fetch-mock";
 import { getRecipes } from "../../src/services/recipeService";
 import type { Recipe } from "../../src/types/recipe";
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 const createTestRecipes = () => {
   const testRecipes: Recipe[] = [];
@@ -38,7 +37,7 @@ describe("recipes service", () => {
       const mockResponse = createTestRecipes();
       fetchMock.mockResponseOnce(JSON.stringify(mockResponse));
       const body = await getRecipes();
-      expect(fetchMock).toHaveBeenCalledWith(`${BACKEND_URL}/recipes?limit=20`);
+      expect(fetchMock).toHaveBeenCalledWith(`/api/recipes?limit=20`);
       expect(body).toEqual(mockResponse.recipes);
     });
 
@@ -51,7 +50,7 @@ describe("recipes service", () => {
       };
       fetchMock.mockResponseOnce(JSON.stringify(mockResponse), { status: 502 });
       await expect(getRecipes()).rejects.toThrow("Unable to fetch recipes");
-      expect(fetchMock).toHaveBeenCalledWith(`${BACKEND_URL}/recipes?limit=20`);
+      expect(fetchMock).toHaveBeenCalledWith(`/api/recipes?limit=20`);
     });
   });
 });
