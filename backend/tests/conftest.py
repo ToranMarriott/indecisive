@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 import pytest
 from app import create_app
@@ -10,6 +11,21 @@ MIGRATIONS_DIR = Path(__file__).parent.parent / "database" / "migrations"
 def apply_migrations(db):
     for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
         db.execute(migration.read_text())
+
+
+def expected_tables():
+    """The tables the reset fixture should leave behind: those created by
+    the migrations. Derived from the migration files' own DDL so new
+    migrations are picked up automatically.
+    """
+    tables = set()
+    for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        sql = migration.read_text()
+        for match in re.finditer(
+            r"CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)", sql, re.IGNORECASE
+        ):
+            tables.add(match.group(1))
+    return sorted(tables)
 
 
 @pytest.fixture(scope="session")

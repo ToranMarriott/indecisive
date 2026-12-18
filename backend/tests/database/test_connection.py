@@ -1,5 +1,6 @@
 import os
 import pytest
+from conftest import expected_tables
 from database.connection import DatabaseConnection
 
 TEST_DB_URL = "postgresql://indecisive:indecisive@localhost:5433/indecisive_test"
@@ -67,12 +68,12 @@ def test_fixture_connection_is_guarded(db):
 
 def test_reset_leaves_a_clean_database(db):
     """After the autouse reset fixture ran for this test, the database
-    contains only schema_migrations — no tables left over from earlier
-    tests in the same run."""
+    contains exactly the tables the migrations define — no tables left
+    over from earlier tests in the same run."""
     rows = db.execute(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
     )
-    assert [row["tablename"] for row in rows] == ["schema_migrations"]
+    assert [row["tablename"] for row in rows] == expected_tables()
 
 
 def test_reset_between_tests(db):
@@ -83,16 +84,16 @@ def test_reset_between_tests(db):
         "SELECT tablename FROM pg_tables "
         "WHERE schemaname = 'public' ORDER BY tablename"
     )
-    assert [row["tablename"] for row in rows] == ["schema_migrations"]
+    assert [row["tablename"] for row in rows] == expected_tables()
 
     db.execute("CREATE TABLE leftover_probe (id int)")
     rows = db.execute(
         "SELECT tablename FROM pg_tables "
         "WHERE schemaname = 'public' ORDER BY tablename"
     )
-    assert [row["tablename"] for row in rows] == [
-        "leftover_probe", "schema_migrations",
-    ]
+    assert [row["tablename"] for row in rows] == sorted(
+        expected_tables() + ["leftover_probe"]
+    )
 
 
 # Environment variable handling
